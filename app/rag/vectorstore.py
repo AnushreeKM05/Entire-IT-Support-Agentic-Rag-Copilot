@@ -7,13 +7,19 @@ from app.core.config import get_settings
 settings=get_settings()
 _embeddings = None
 _vectorstore = None
-EMBEDDING_DIMENSION={
-    "text-embedding-3-small":1536,
-    "text-embedding-3-large":3072,
-    "text--embedding-ada-002":1536,
-    "all-minilm-16-v2":384,
+EMBEDDING_DIMENSIONS = {
+    "text-embedding-3-small": 1536,
+    "text-embedding-3-large": 3072,
+    "text-embedding-ada-002": 1536,
+    "all-minilm": 384,
+    "all-minilm-16-v2": 384,
+    "nomic-embed-text": 768,
+    "mxbai-embed-large": 1024,
 }
+
+
 def get_embedding_dimension(model_name: str | None = None) -> int:
+    model_name = model_name or settings.embedding_model
     if not model_name:
         raise RuntimeError("Embedding model is not configured")
 
@@ -34,6 +40,12 @@ def get_embedding_dimension(model_name: str | None = None) -> int:
     if "all-minilm" in normalized:
         return 384
 
+    if "nomic-embed-text" in normalized:
+        return 768
+
+    if "mxbai-embed-large" in normalized:
+        return 1024
+
     raise ValueError(
         f"Unsupported embedding model '{model_name or settings.embedding_model}' for Pinecone. "
         "Add the matching dimension to EMBEDDING_DIMENSIONS."
@@ -42,13 +54,21 @@ def get_embeddings():
     global _embeddings
 
     if _embeddings is None:
-        if not settings.openai_api_key:
-            raise RuntimeError("OPENAI_API_KEY is missing")
+        if settings.llm_provider.lower() == "ollama":
+            _embeddings = OpenAIEmbeddings(
+                model=settings.embedding_model,
+                api_key="ollama",
+                base_url=settings.ollama_base_url,
+                check_embedding_ctx_length=False,
+            )
+        else:
+            if not settings.openai_api_key:
+                raise RuntimeError("OPENAI_API_KEY is missing")
 
-        _embeddings = OpenAIEmbeddings(
-            model=settings.embedding_model,
-            api_key=settings.openai_api_key,
-        )
+            _embeddings = OpenAIEmbeddings(
+                model=settings.embedding_model,
+                api_key=settings.openai_api_key,
+            )
 
     return _embeddings
 def ensure_index():
@@ -81,7 +101,7 @@ def ensure_index():
             name=settings.pinecone_index_name,
             dimension=desired_dimension,
             metric="cosine",
-            spec=ServerlessSpec(cloude="aws",region="us-east-1"),
+            spec=ServerlessSpec(cloud="aws", region="us-east-1"),
         )
         while not pc.describe_index(settings.pinecone_index_name).status["ready"]:
             time.sleep(1)

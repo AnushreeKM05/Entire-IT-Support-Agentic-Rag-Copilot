@@ -18,9 +18,12 @@ class Settings(BaseSettings):
     pinecone_index_name: str = "fde-it-support-rag"
     pinecone_namespace: str = "company-it-kb"
 
-    embedding_model: str = "text-embedding-3-small"
+    embedding_model: str = "all-minilm"
     openai_model: str = "gpt-4o-mini"
     groq_model: str = "openai/gpt-oss-20b"
+    llm_provider: str = "ollama"
+    ollama_base_url: str = "http://localhost:11434/v1"
+    ollama_model: str = "qwen3:1.7b"
 
     top_k: int = 4
     max_retries: int = 1
